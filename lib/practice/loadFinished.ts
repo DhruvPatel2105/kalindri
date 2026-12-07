@@ -12,6 +12,7 @@ import type { QuestionType } from "@/lib/questions/types";
 
 import type { HistoryItem } from "./listHistory";
 import { getFinishedSessions } from "./listTypeSessions";
+import { isUnscoredType } from "./responseSchemas";
 import { getTestResults } from "./testEngine";
 import type { FinishedSession } from "./typeStats";
 
@@ -21,7 +22,9 @@ export async function loadFinishedSessions(
   user: SessionUser,
   type?: QuestionType,
 ): Promise<(FinishedSession & { type: QuestionType })[]> {
-  const rows = await getFinishedSessions(getDb(), { userId: user.id, type });
+  // Types that wait for AI marking (Write Email) have no marks to add up yet; counting their
+  // answered-but-unmarked questions as "not correct" would drag the accuracy figures down.
+  const rows = (await getFinishedSessions(getDb(), { userId: user.id, type })).filter((row) => !isUnscoredType(row.type));
 
   const filled = await Promise.all(
     rows.map(async (row) => {

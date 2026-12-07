@@ -59,6 +59,16 @@ export type ClientQuestion =
       /** `options: null` = no choices; the student types the word. */
       blanks: { options: string[] | null }[];
     }
+  | {
+      kind: "WRITE_EMAIL";
+      id: string;
+      scenario: string;
+      bulletPoints: string[];
+      recipient: string;
+      register: "formal" | "informal";
+      /** The time allowed for this one email, in seconds. */
+      timeLimitSeconds: number;
+    }
   | { kind: "UNSUPPORTED"; id: string; type: QuestionType };
 
 /** The gap markers `{{1}}`, `{{2}}`… carry no answer content, only where gaps are. */
@@ -128,7 +138,33 @@ export function toClientQuestion(
         blanks: p.blanks.map((blank) => ({ options: blank.options })),
       };
     }
+    case "WRITE_EMAIL": {
+      // Deliberately NOT copied: model_answer. A sample answer is only shown after the student has answered.
+      const p = questionSchemas.WRITE_EMAIL.parse(snapshot.payload);
+      return {
+        kind: type,
+        id,
+        scenario: p.scenario,
+        bulletPoints: p.bullet_points,
+        recipient: p.recipient,
+        register: p.register,
+        timeLimitSeconds: p.time_limit_seconds,
+      };
+    }
     default:
       return { kind: "UNSUPPORTED", id, type };
   }
+}
+
+/**
+ * A question snapshot as it may travel to the browser inside Practice's
+ * prefetched answer key: for Write Email the optional sample answer is removed,
+ * because nothing of the sort is shown before the student has answered and read
+ * their feedback.
+ */
+export function withoutModelAnswer(snapshot: QuestionSnapshot): QuestionSnapshot {
+  if (snapshot.type !== "WRITE_EMAIL" || typeof snapshot.payload !== "object" || snapshot.payload === null) return snapshot;
+  const { model_answer: _modelAnswer, ...rest } = snapshot.payload as Record<string, unknown>;
+  void _modelAnswer;
+  return { ...snapshot, payload: rest };
 }

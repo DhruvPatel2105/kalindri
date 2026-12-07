@@ -97,7 +97,9 @@ export default async function TestResultsPage({
   const current = chain.find((entry) => entry.sessionId === sessionId);
   // The newest round is the one that can be retried or continued.
   const latest = chain[chain.length - 1];
-  const latestMistakes = latest?.summary ? retryCount(latest.summary) : 0;
+  // Write Email waits, saved, for AI marking: there are no marks or mistakes to retry yet.
+  const isEmail = results.type === "WRITE_EMAIL";
+  const latestMistakes = latest?.summary && !isEmail ? retryCount(latest.summary) : 0;
 
   return (
     <div className="min-h-screen bg-[#f4f2ee]">
@@ -145,7 +147,25 @@ export default async function TestResultsPage({
           </p>
         </div>
 
+        {/* ── write email: saved, awaiting AI marking (no marks, no total) ── */}
+        {isEmail ? (
+          <section className="flex flex-col gap-3 rounded-lg border border-[#ddd9d0] bg-white p-5">
+            <div className="flex items-baseline gap-3">
+              <span className="text-4xl font-bold text-[#1e2a2a]">
+                {summary.answered}/{summary.totalQuestions}
+              </span>
+              <span className="text-sm text-[#5c6a68]">{summary.totalQuestions === 1 ? "email" : "emails"} written and saved</span>
+            </div>
+            <p className="text-sm leading-relaxed text-[#3d4a48]">
+              AI marking for Content, Email Conventions, Organization, Vocabulary, Grammar and Spelling is not switched on
+              yet. Your emails are saved and will be marked once it is — you won&apos;t need to write them again. Open an
+              email below to see it with its word count and Form check.
+            </p>
+          </section>
+        ) : null}
+
         {/* ── score ── */}
+        {isEmail ? null : (
         <section className="flex flex-col gap-3 rounded-lg border border-[#ddd9d0] bg-white p-5">
           <div className="flex items-baseline gap-3">
             <span className="text-4xl font-bold text-[#1e2a2a]">
@@ -167,17 +187,27 @@ export default async function TestResultsPage({
             </p>
           ) : null}
         </section>
+        )}
 
         {/* ── breakdown ── */}
         <section
           aria-label="Results breakdown"
           className="grid grid-cols-2 gap-3 sm:grid-cols-5"
         >
-          <Stat label="Correct" value={String(summary.correct)} tone="text-[#17544f]" />
-          <Stat label="Incorrect" value={String(summary.incorrect + summary.unanswered)} tone="text-[#b0472f]" />
-          {summary.partial > 0 ? (
-            <Stat label="Partly correct" value={String(summary.partial)} tone="text-[#8a6a1e]" />
-          ) : null}
+          {isEmail ? (
+            <>
+              <Stat label="Emails written" value={String(summary.answered)} tone="text-[#17544f]" />
+              {summary.unanswered > 0 ? <Stat label="Not answered" value={String(summary.unanswered)} /> : null}
+            </>
+          ) : (
+            <>
+              <Stat label="Correct" value={String(summary.correct)} tone="text-[#17544f]" />
+              <Stat label="Incorrect" value={String(summary.incorrect + summary.unanswered)} tone="text-[#b0472f]" />
+              {summary.partial > 0 ? (
+                <Stat label="Partly correct" value={String(summary.partial)} tone="text-[#8a6a1e]" />
+              ) : null}
+            </>
+          )}
           {totalSeconds > 0 ? (
             <>
               <Stat label="Time spent" value={formatSeconds(totalSeconds)} />
@@ -223,7 +253,32 @@ export default async function TestResultsPage({
           <RetryChain entries={chain} currentSessionId={sessionId} type={type} setId={setId} />
         ) : null}
 
+        {/* ── your emails ── */}
+        {isEmail ? (
+          <section className="overflow-hidden rounded-lg border border-[#ddd9d0] bg-white">
+            <h2 className="border-b border-[#f0ede5] px-4 py-3 text-sm font-semibold text-[#1e2a2a]">Your emails</h2>
+            <ul>
+              {results.questions.map((q, i) => (
+                <li key={q.id} className="border-b border-[#f0ede5] last:border-b-0">
+                  <Link href={reviewHref(i + 1)} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-[#fafaf8]">
+                    <span className="font-medium text-[#1e2a2a]">Email {i + 1}</span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-xs font-medium ${
+                        q.answered ? "bg-[#eaf2f1] text-[#17544f]" : "bg-[#eceae4] text-[#5c6a68]"
+                      }`}
+                    >
+                      {q.answered ? "Saved" : "Not answered"}
+                    </span>
+                    <span className="ml-auto text-xs font-semibold text-[#1f6f6b]">Open →</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {/* ── questions to review ── */}
+        {isEmail ? null : (
         <section className="overflow-hidden rounded-lg border border-[#ddd9d0] bg-white">
           <h2 className="border-b border-[#f0ede5] px-4 py-3 text-sm font-semibold text-[#1e2a2a]">
             Questions to review
@@ -263,6 +318,7 @@ export default async function TestResultsPage({
             </ul>
           )}
         </section>
+        )}
 
         {/* ── jump to any question ── */}
         <section className="flex flex-col gap-3 rounded-lg border border-[#ddd9d0] bg-white p-4">
@@ -282,12 +338,14 @@ export default async function TestResultsPage({
               );
             })}
           </nav>
+          {isEmail ? null : (
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#5c6a68]">
             <Legend swatch="bg-[#1f6f6b]" text="Correct" />
             <Legend swatch="bg-[#b58b2a]" text="Partly correct" />
             <Legend swatch="bg-[#b0472f]" text="Incorrect" />
             <Legend swatch="bg-[#eceae4] border border-[#ddd9d0]" text="Not answered" />
           </ul>
+          )}
         </section>
 
         <div className="flex flex-wrap gap-3">

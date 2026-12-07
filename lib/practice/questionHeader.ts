@@ -27,6 +27,8 @@ export function questionHeader(question: ClientQuestion): string {
     }
     case "REORDER_PARAGRAPH":
       return `Reorder ${question.boxes.length} sentences`;
+    case "WRITE_EMAIL":
+      return `Write an email: ${clip(question.scenario, 70)}`;
     default:
       return "Question";
   }

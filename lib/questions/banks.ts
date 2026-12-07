@@ -11,4 +11,5 @@
  */
 
 export const BANK_MAIN_TAG = "bank:main";
+export const BANK_PRIMARY_TAG = "bank:primary";
 export const BANK_SECONDARY_TAG = "bank:secondary";

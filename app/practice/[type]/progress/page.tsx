@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { getHistoryPage } from "@/lib/practice/listHistory";
 import { fillHistorySummaries, loadFinishedSessions } from "@/lib/practice/loadFinished";
 import { parsePageParam } from "@/lib/practice/questionList";
+import { isUnscoredType } from "@/lib/practice/responseSchemas";
 import { formatDuration } from "@/lib/practice/testState";
 import { loadMastery } from "@/lib/practice/loadMastery";
 import { computeTypeStats, MAX_SESSION_MS } from "@/lib/practice/typeStats";
@@ -59,6 +60,35 @@ export default async function TypeProgressPage({
   const historyItems = await fillHistorySummaries(user, history.items);
   const pageHref = (n: number) =>
     n === 1 ? `/practice/${type}/progress` : `/practice/${type}/progress?page=${n}`;
+
+  // Write Email has no marks yet (AI marking isn't switched on), so there are no figures to chart:
+  // list the saved tests only, and say why.
+  if (isUnscoredType(questionType)) {
+    return (
+      <div className="min-h-screen bg-[#f4f2ee]">
+        <header className="border-b border-[#e6e2d9] bg-white px-6 py-3">
+          <div className="mx-auto flex max-w-3xl items-center gap-3">
+            <Link href={`/practice/${type}/tests`} className="text-sm font-medium text-[#5c6a68] hover:text-[#1f6f6b]">
+              ← Tests
+            </Link>
+            <span className="text-[#ddd9d0]">|</span>
+            <span className="text-sm font-semibold text-[#1e2a2a]">{label}</span>
+          </div>
+        </header>
+        <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
+          <div>
+            <h1 className="text-xl font-semibold text-[#1e2a2a]">{label} — your progress</h1>
+            <p className="mt-1 text-sm text-[#5c6a68]">
+              Scores and charts for this question type will appear here once AI marking is switched on. Until then
+              your emails are saved and listed below.
+            </p>
+          </div>
+          {historyItems.length > 0 ? <HistoryList items={historyItems} /> : null}
+          <Pagination page={history.pagination.page} totalPages={history.pagination.totalPages} hrefFor={pageHref} />
+        </main>
+      </div>
+    );
+  }
 
   const { improvement } = stats;
   const pct = (value: number | null) => (value !== null ? `${value}%` : "—");

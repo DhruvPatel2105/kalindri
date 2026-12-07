@@ -334,6 +334,13 @@ export function TestRunner({
             </span>
           </div>
 
+          {current && current.kind === "WRITE_EMAIL" ? (
+            <EmailClock
+              secondsLeft={current.timeLimitSeconds - (timingsRef.current[current.id] ?? 0)}
+              limit={current.timeLimitSeconds}
+            />
+          ) : null}
+
           {current ? (
             <QuestionInput
               question={current}
@@ -468,6 +475,36 @@ export function TestRunner({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The countdown for ONE email (its own time limit, not the whole test's). It warns
+ * at the last minute and, when the time is up, says so — nothing is deleted or
+ * submitted for the student; the time they take is still recorded.
+ */
+function EmailClock({ secondsLeft, limit }: { secondsLeft: number; limit: number }) {
+  const over = secondsLeft <= 0;
+  const warning = !over && secondsLeft <= 60;
+  return (
+    <div
+      role="timer"
+      aria-label="Time left for this email"
+      className={`flex items-center justify-between gap-3 rounded border px-4 py-2 text-sm ${
+        over
+          ? "border-[#b0472f] bg-[#fdf2f0] text-[#b0472f]"
+          : warning
+            ? "border-[#b58b2a] bg-[#fbf3e3] text-[#8a6a1e]"
+            : "border-[#ddd9d0] bg-white text-[#3d4a48]"
+      }`}
+    >
+      <span className="font-medium">
+        {over ? "Time is up for this email — you can finish your sentence." : warning ? "One minute left for this email" : "Time for this email"}
+      </span>
+      <span className="font-mono text-base font-semibold tabular-nums">
+        {over ? `+${formatClock(-secondsLeft)}` : formatClock(secondsLeft)} <span className="text-xs font-normal">/ {formatClock(limit)}</span>
+      </span>
     </div>
   );
 }

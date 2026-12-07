@@ -3,6 +3,7 @@
 import type { ClientQuestion } from "@/lib/practice/clientQuestion";
 
 import { DropdownBlanksInput } from "./DropdownBlanksInput";
+import { EmailInput } from "./EmailInput";
 import { McmInput } from "./McmInput";
 import { McsInput } from "./McsInput";
 import { ReorderInput } from "./ReorderInput";
@@ -88,6 +89,19 @@ export function QuestionInput({
           parts={question.parts}
           blanks={question.blanks}
           value={asStrings(value)}
+          onChange={onChange}
+        />
+      );
+    case "WRITE_EMAIL":
+      return (
+        <EmailInput
+          key={question.id}
+          disabled={disabled}
+          scenario={question.scenario}
+          bulletPoints={question.bulletPoints}
+          recipient={question.recipient}
+          register={question.register}
+          value={asString(value)}
           onChange={onChange}
         />
       );

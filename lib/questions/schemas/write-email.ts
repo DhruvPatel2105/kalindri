@@ -15,7 +15,9 @@ export const writeEmailSchema = z.object({
   bullet_points: z.array(z.string().min(1)).length(3),
   recipient: z.string().min(1),
   register: registerSchema,
-  model_answer: z.string().min(1),
+  // Not every question has a sample answer. When one exists it is shown only AFTER the
+  // student has answered and read their feedback — never sent to the browser before.
+  model_answer: z.string().min(1).optional(),
   time_limit_seconds: z.number().int().positive().default(540),
 });
 

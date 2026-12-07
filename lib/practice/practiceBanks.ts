@@ -26,6 +26,10 @@ export const PRACTICE_BANKS: Partial<Record<QuestionType, readonly PracticeBankC
     { setTitle: "Main Question Bank", blurb: "The original questions." },
     { setTitle: "Secondary Question Bank", blurb: "Additional questions for more practice." },
   ],
+  WRITE_EMAIL: [
+    { setTitle: "Primary Question Bank", blurb: "The primary email questions." },
+    { setTitle: "Secondary Question Bank", blurb: "Additional email questions for more practice." },
+  ],
 };
 
 export function hasPracticeBanks(type: QuestionType): boolean {

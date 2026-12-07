@@ -20,6 +20,8 @@ import {
   computeReorderPairBreakdown,
   type PairBreakdownEntry,
 } from "./reorderPairBreakdown";
+import { scoreEmailForm, type EmailFormResult } from "@/lib/writing/emailForm";
+
 import { resultKind, type QuestionResultKind } from "./testResults";
 import { isAnswered, type QuestionSnapshot } from "./testState";
 
@@ -82,6 +84,23 @@ export type QuestionReview =
       positions: ReviewPosition[];
       pairs: PairBreakdownEntry[];
     })
+  | {
+      /**
+       * A Write Email: saved and waiting for AI marking, so there are no marks, no
+       * total and no correct/incorrect — only what the student wrote and the
+       * Form check, which is decided by rule.
+       */
+      type: "WRITE_EMAIL";
+      answered: boolean;
+      /** "unanswered" when nothing was written; null while the written email waits to be marked. */
+      kind: "unanswered" | null;
+      scenario: string;
+      bulletPoints: string[];
+      recipient: string;
+      register: "formal" | "informal";
+      response: string;
+      form: EmailFormResult;
+    }
   | (Common & { type: "UNSUPPORTED"; reviewType: string });
 
 const GAP = /\{\{\d+\}\}/;
@@ -151,6 +170,22 @@ export function buildQuestionReview(
         parts: p.passage_with_blanks.split(GAP),
         blanks: blanksOf(marks),
         note: p.note ?? null,
+      };
+    }
+
+    case "WRITE_EMAIL": {
+      const p = questionSchemas.WRITE_EMAIL.parse(snapshot.payload);
+      const text = typeof response === "string" ? response : "";
+      return {
+        type: snapshot.type,
+        answered,
+        kind: answered ? null : "unanswered",
+        scenario: p.scenario,
+        bulletPoints: p.bullet_points,
+        recipient: p.recipient,
+        register: p.register,
+        response: text,
+        form: scoreEmailForm(text),
       };
     }
 

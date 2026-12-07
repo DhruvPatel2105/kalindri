@@ -43,4 +43,10 @@ describe("questionHeader", () => {
   it("unsupported types get a neutral label", () => {
     expect(questionHeader({ kind: "UNSUPPORTED", id: "1", type: "WRITE_EMAIL" })).toBe("Question");
   });
+
+  it("names a Write Email by its task", () => {
+    expect(
+      questionHeader({ kind: "WRITE_EMAIL", id: "e", scenario: "Write to your manager about saving energy.", bulletPoints: ["a", "b", "c"], recipient: "x", register: "formal", timeLimitSeconds: 540 }),
+    ).toBe("Write an email: Write to your manager about saving energy.");
+  });
 });

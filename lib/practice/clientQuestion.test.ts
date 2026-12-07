@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toClientQuestion, type ClientQuestion } from "./clientQuestion";
+import { toClientQuestion, withoutModelAnswer, type ClientQuestion } from "./clientQuestion";
 import { splitReorderBoxes } from "./reorderBoxes";
 import type { QuestionSnapshot } from "./testState";
 
@@ -130,10 +130,10 @@ describe("toClientQuestion shapes", () => {
 
   it("a type with no practice UI is marked unsupported, with no payload", () => {
     const out = toClientQuestion(
-      { id: "q-x", type: "WRITE_EMAIL", payload: { secret: "x" } },
+      { id: "q-x", type: "SUMMARIZE_WRITTEN_TEXT", payload: { secret: "x" } },
       identity,
     );
-    expect(out).toEqual({ kind: "UNSUPPORTED", id: "q-x", type: "WRITE_EMAIL" });
+    expect(out).toEqual({ kind: "UNSUPPORTED", id: "q-x", type: "SUMMARIZE_WRITTEN_TEXT" });
   });
 
   it("throws on a payload that doesn't match its type's schema", () => {
@@ -173,5 +173,31 @@ describe("splitReorderBoxes", () => {
   it("ignores saved text that matches no box", () => {
     const { target } = splitReorderBoxes(boxes, ["nope"]);
     expect(target).toEqual([]);
+  });
+});
+
+describe("Write Email client question", () => {
+  it("carries the task but never the sample answer", () => {
+    const out = toClientQuestion({
+      id: "e1",
+      type: "WRITE_EMAIL",
+      payload: {
+        scenario: "Write to your manager.",
+        bullet_points: ["a", "b", "c"],
+        recipient: "Mrs Smith",
+        register: "formal",
+        time_limit_seconds: 540,
+        model_answer: "SECRET SAMPLE",
+      },
+    });
+    expect(out).toMatchObject({ kind: "WRITE_EMAIL", scenario: "Write to your manager.", recipient: "Mrs Smith", timeLimitSeconds: 540 });
+    expect(JSON.stringify(out)).not.toContain("SECRET SAMPLE");
+  });
+
+  it("withoutModelAnswer removes the sample from a Write Email snapshot and leaves other types alone", () => {
+    const email = { id: "e1", type: "WRITE_EMAIL" as const, payload: { scenario: "s", model_answer: "SECRET" } };
+    expect(JSON.stringify(withoutModelAnswer(email))).not.toContain("SECRET");
+    const other = { id: "q", type: "FIB_RW" as const, payload: { model_answer: "kept" } };
+    expect(withoutModelAnswer(other)).toBe(other);
   });
 });

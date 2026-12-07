@@ -77,7 +77,7 @@ export function PracticeRunner({
   }, [questions]);
   const pace = suggestedPace(type as QuestionType);
   // Fill-in-the-blank types mark each blank, so the button says what it does.
-  const answerLabel = type === "FIB_RW" ? "Check answers" : "Answer";
+  const answerLabel = type === "FIB_RW" ? "Check answers" : type === "WRITE_EMAIL" ? "Check email" : "Answer";
   const [responses, setResponses] = useState<Record<string, unknown>>({});
   const [reviews, setReviews] = useState<Record<string, QuestionReview | undefined>>({});
   const [lastKinds, setLastKinds] = useState<Record<string, QuestionResultKind | null>>(
@@ -91,7 +91,8 @@ export function PracticeRunner({
   );
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
 
-  const attempted = questions.filter((q) => lastKinds[q.id] != null).length;
+  // A written email that is saved but not marked yet has no result kind, so count it by its attempts.
+  const attempted = questions.filter((q) => lastKinds[q.id] != null || (attemptCounts[q.id] ?? 0) > 0).length;
   const correct = questions.filter((q) => lastKinds[q.id] === "correct").length;
 
   /**
@@ -183,8 +184,12 @@ export function PracticeRunner({
 
   const current = questions[index];
   const review = current ? reviews[current.id] : undefined;
-  const status = STATUS[review?.kind ?? (current ? lastKinds[current.id] : null) ?? "none"];
   const attemptsSoFar = current ? (attemptCounts[current.id] ?? 0) : 0;
+  // A saved email waits for AI marking: show "Saved", not a result.
+  const savedEmail = current?.client.kind === "WRITE_EMAIL" && (review?.answered || attemptsSoFar > 0) && (review?.kind ?? lastKinds[current.id] ?? null) === null;
+  const status = savedEmail
+    ? { label: "Saved · awaiting AI marking", tone: "bg-[#eaf2f1] text-[#17544f]" }
+    : STATUS[review?.kind ?? (current ? lastKinds[current.id] : null) ?? "none"];
 
   return (
     <div className="min-h-screen bg-[#f4f2ee]">

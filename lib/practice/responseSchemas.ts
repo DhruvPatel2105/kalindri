@@ -15,7 +15,9 @@
 
 import { z } from "zod";
 
+import { EMAIL_MAX_CHARS } from "@/lib/writing/emailForm";
 import type { DeterministicQuestionType } from "@/lib/scoring/registry";
+import type { QuestionType } from "@/lib/questions/types";
 
 export const responseSchemas = {
   FIB_RW: z.array(z.string()),
@@ -47,5 +49,30 @@ export function validateDeterministicResponse<
       error: parsed.error.issues.map((issue) => issue.message).join("; "),
     };
   }
+  return { success: true, data: parsed.data };
+}
+
+/**
+ * Types whose answers are SAVED but not scored by rule: they wait for the AI
+ * marking (not built yet). Only the shape is checked here; the answer is kept
+ * exactly as typed so it can be marked later without the student re-typing.
+ */
+export const unscoredResponseSchemas = {
+  WRITE_EMAIL: z.string().max(EMAIL_MAX_CHARS, `An email can be at most ${EMAIL_MAX_CHARS} characters.`),
+} as const satisfies Partial<Record<QuestionType, z.ZodTypeAny>>;
+
+export type UnscoredType = keyof typeof unscoredResponseSchemas;
+
+export function isUnscoredType(type: QuestionType): type is UnscoredType {
+  return type in unscoredResponseSchemas;
+}
+
+/** Validates a response for a type that is saved without being scored. */
+export function validateUnscoredResponse(
+  type: UnscoredType,
+  response: unknown,
+): { success: true; data: string } | { success: false; error: string } {
+  const parsed = unscoredResponseSchemas[type].safeParse(response);
+  if (!parsed.success) return { success: false, error: parsed.error.issues.map((issue) => issue.message).join("; ") };
   return { success: true, data: parsed.data };
 }

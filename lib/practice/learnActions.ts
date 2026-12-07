@@ -15,7 +15,7 @@ import { answerLearnQuestion } from "./learnEngine";
 import type { QuestionResultKind } from "./testResults";
 
 export type AnswerResult =
-  | { ok: true; kind: QuestionResultKind; attemptNumber: number }
+  | { ok: true; kind: QuestionResultKind | null; attemptNumber: number }
   | { ok: false; error: string };
 
 export async function answerQuestionAction(input: {

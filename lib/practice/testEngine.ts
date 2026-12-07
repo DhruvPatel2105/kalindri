@@ -62,7 +62,8 @@ import { pickQuestionIds } from "./questionCount";
 import { selectRotation } from "./rotation";
 import { retryLabel } from "./retry";
 import { SCORER_VERSION, scoringRulesFor } from "./scoringRules";
-import { validateDeterministicResponse } from "./responseSchemas";
+import { EMAIL_MAX_CHARS } from "@/lib/writing/emailForm";
+import { isUnscoredType, validateDeterministicResponse, validateUnscoredResponse } from "./responseSchemas";
 import { buildQuestionReview, type QuestionReview } from "./reviewModel";
 import {
   parseStoredSummary,
@@ -413,6 +414,7 @@ export async function saveTestProgress(
       WHEN 'REORDER_PARAGRAPH' THEN ${arrayOfStrings(json)}
       WHEN 'FIB_READING' THEN ${arrayOfStrings(json)}
       WHEN 'FIB_RW' THEN ${arrayOfStrings(json)}
+      WHEN 'WRITE_EMAIL' THEN (jsonb_typeof(${json}::jsonb) = 'string' AND char_length(${json}::jsonb #>> '{}') <= ${EMAIL_MAX_CHARS})
       ELSE false END`;
   const done = await db
     .update(sessions)
@@ -491,14 +493,17 @@ async function saveTestProgressChecked(
   const snapshot = items.data.find((s) => s.id === questionId);
   if (!snapshot) throw new TestSessionError("That question isn't in this test.");
 
-  // Reject a malformed response before it is stored. Only deterministic
-  // types can be sat in this engine so far.
-  if (!isDeterministicType(snapshot.type)) {
-    throw new TestSessionError(
-      `${snapshot.type} questions can't be answered in a practice test yet.`,
-    );
+  // Reject a malformed response before it is stored. Types marked by rule are
+  // validated against their scorer's response shape; types that wait for AI
+  // marking (Write Email) are saved as typed, with only the shape and length checked.
+  const validation = isUnscoredType(snapshot.type)
+    ? validateUnscoredResponse(snapshot.type, response)
+    : isDeterministicType(snapshot.type)
+      ? validateDeterministicResponse(snapshot.type, response)
+      : null;
+  if (!validation) {
+    throw new TestSessionError(`${snapshot.type} questions can't be answered in a practice test yet.`);
   }
-  const validation = validateDeterministicResponse(snapshot.type, response);
   if (!validation.success) {
     throw new TestSessionError(`Invalid response: ${validation.error}`);
   }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { HistoryItem } from "@/lib/practice/listHistory";
+import { isUnscoredType } from "@/lib/practice/responseSchemas";
 import { formatDuration } from "@/lib/practice/testState";
 import { QUESTION_TYPE_LABELS } from "@/lib/questions/labels";
 
@@ -52,9 +53,11 @@ export function HistoryList({ items }: { items: HistoryItem[] }) {
             <div className="flex flex-none items-center gap-3">
               {done ? (
                 <span className="text-sm font-semibold text-[#1e2a2a]">
-                  {summary
-                    ? `${summary.score}/${summary.maxScore}${summary.percent !== null ? ` · ${summary.percent}%` : ""}`
-                    : "—"}
+                  {isUnscoredType(item.type)
+                    ? "Saved · awaiting AI marking"
+                    : summary
+                      ? `${summary.score}/${summary.maxScore}${summary.percent !== null ? ` · ${summary.percent}%` : ""}`
+                      : "—"}
                 </span>
               ) : (
                 <span className="rounded bg-[#fbf3e3] px-2 py-0.5 text-xs font-medium text-[#8a6a1e]">

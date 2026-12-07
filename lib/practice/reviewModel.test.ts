@@ -184,7 +184,7 @@ describe("REORDER_PARAGRAPH review", () => {
 
 describe("unsupported types", () => {
   it("do not expose their payload", () => {
-    const r = buildQuestionReview({ id: "x", type: "WRITE_EMAIL", payload: { secret: 1 } }, "text");
+    const r = buildQuestionReview({ id: "x", type: "SUMMARIZE_WRITTEN_TEXT", payload: { secret: 1 } }, "text");
     expect(r.type).toBe("UNSUPPORTED");
     expect(JSON.stringify(r)).not.toContain("secret");
   });
@@ -218,11 +218,54 @@ describe("Fill in the Blanks notes and typed blanks", () => {
       expect(right.score).toBe(right.maxScore);
     }
     const wrong = buildQuestionReview(withNote, ["renew", "keeps"]);
-    expect(wrong.score).toBe(1);
+    if (wrong.type === "FIB_RW") expect(wrong.score).toBe(1);
   });
 
   it("has no note when the question has none", () => {
     const plain = buildQuestionReview({ ...withNote, payload: { ...(withNote.payload as object), note: undefined } }, ["renew", "keep"]);
     if (plain.type === "FIB_RW") expect(plain.note).toBeNull();
+  });
+});
+
+describe("Write Email review", () => {
+  const email: QuestionSnapshot = {
+    id: "e1",
+    type: "WRITE_EMAIL",
+    payload: {
+      scenario: "Write to your manager about energy saving.",
+      bullet_points: ["Turning off the lights", "Shutting down computers", "Heating"],
+      recipient: "Mrs Smith, the manager",
+      register: "formal",
+      time_limit_seconds: 540,
+      model_answer: "SECRET SAMPLE",
+    },
+  };
+  const text = Array.from({ length: 70 }, () => "word").join(" ") + ".";
+
+  it("carries the saved email, its word count and the Form check, and no marks", () => {
+    const r = buildQuestionReview(email, text);
+    expect(r.type).toBe("WRITE_EMAIL");
+    if (r.type === "WRITE_EMAIL") {
+      expect(r.answered).toBe(true);
+      expect(r.kind).toBeNull(); // waiting for AI marking
+      expect(r.response).toBe(text);
+      expect(r.form.wordCount).toBe(70);
+      expect(r.form.band).toBe(2);
+      expect("score" in r).toBe(false);
+      expect("maxScore" in r).toBe(false);
+    }
+  });
+
+  it("never includes the sample answer", () => {
+    expect(JSON.stringify(buildQuestionReview(email, text))).not.toContain("SECRET SAMPLE");
+  });
+
+  it("treats a blank email as not answered", () => {
+    const r = buildQuestionReview(email, undefined);
+    if (r.type === "WRITE_EMAIL") {
+      expect(r.answered).toBe(false);
+      expect(r.kind).toBe("unanswered");
+      expect(r.form.band).toBe(0);
+    }
   });
 });

@@ -12,6 +12,7 @@ export const PRACTISABLE_TYPES = [
   "FIB_READING",
   "MCS_READING",
   "MCM_READING",
+  "WRITE_EMAIL",
 ] as const satisfies readonly QuestionType[];
 
 export function isPractisable(type: QuestionType): boolean {

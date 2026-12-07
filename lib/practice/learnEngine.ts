@@ -42,11 +42,11 @@ import type { QuestionType } from "@/lib/questions/types";
 import { isDeterministicType } from "@/lib/scoring/registry";
 
 import type { BookmarkColor } from "./bookmarkColors";
-import { toClientQuestion, type ClientQuestion } from "./clientQuestion";
+import { toClientQuestion, withoutModelAnswer, type ClientQuestion } from "./clientQuestion";
 import type { Difficulty } from "./questionList";
 import { questionHeader } from "./questionHeader";
 import { pickQuestionIds, seededRandom } from "./questionCount";
-import { validateDeterministicResponse } from "./responseSchemas";
+import { isUnscoredType, validateDeterministicResponse, validateUnscoredResponse } from "./responseSchemas";
 import { buildQuestionReview, type QuestionReview } from "./reviewModel";
 import { scoringRulesFor } from "./scoringRules";
 import { QuestionNotAvailableError, recordAttemptScore } from "./testEngine";
@@ -256,7 +256,7 @@ export async function loadLearnSet(
         header: questionHeader(client),
         difficulty: row.difficulty ?? set.difficulty ?? null,
         client,
-        answerKey: { id: row.id, type: row.type, payload: row.payload, version: row.version },
+        answerKey: withoutModelAnswer({ id: row.id, type: row.type, payload: row.payload, version: row.version }),
         lastKind: seen?.lastKind ?? null,
         attempts: seen?.attempts ?? 0,
         bookmark: bookmarks.get(row.id) ?? null,
@@ -306,10 +306,14 @@ export async function answerLearnQuestion(
   }
   if (!question) throw new QuestionNotAvailableError("That question is no longer available.");
 
-  if (!isDeterministicType(question.type)) {
-    throw new LearnError(`${question.type} questions can't be practised yet.`);
-  }
-  const validation = validateDeterministicResponse(question.type, input.response);
+  // Types marked by rule are checked against their scorer's response shape; types that
+  // wait for AI marking (Write Email) are saved as typed — shape and length checked only.
+  const validation = isUnscoredType(question.type)
+    ? validateUnscoredResponse(question.type, input.response)
+    : isDeterministicType(question.type)
+      ? validateDeterministicResponse(question.type, input.response)
+      : null;
+  if (!validation) throw new LearnError(`${question.type} questions can't be practised yet.`);
   if (!validation.success) throw new LearnError(`Invalid answer: ${validation.error}`);
   const answered = isAnswered(validation.data);
 
@@ -360,7 +364,8 @@ export async function answerLearnQuestion(
     .returning({ id: attempts.id });
   if (!attempt) throw new Error("Failed to save your answer.");
 
-  if (answered) {
+  // Only rule-marked types are scored here; a Write Email waits, saved, for the AI marking.
+  if (answered && isDeterministicType(question.type)) {
     await recordAttemptScore({
       orgId: user.orgId,
       attemptId: attempt.id,

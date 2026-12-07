@@ -109,6 +109,7 @@ export function emptyResponseFor(type: QuestionType): string | never[] {
     case "MCS_LISTENING":
     case "SELECT_MISSING_WORD":
     case "WRITE_FROM_DICTATION":
+    case "WRITE_EMAIL":
       return "";
     default:
       return [];

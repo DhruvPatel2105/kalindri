@@ -1,3 +1,4 @@
+import { EMAIL_AIM_MAX, EMAIL_AIM_MIN } from "@/lib/writing/emailForm";
 import type {
   QuestionReview,
   ReviewBlank,
@@ -33,6 +34,20 @@ export function ReviewQuestion({
 function Banner({ review, mode }: { review: QuestionReview; mode: "test" | "practice" }) {
   if (review.type === "UNSUPPORTED") {
     return <p className="text-sm text-[#5c6a68]">No review is available for this question type yet.</p>;
+  }
+  if (review.type === "WRITE_EMAIL") {
+    return (
+      <div className="flex items-center gap-3">
+        <span
+          className={`rounded px-2.5 py-1 text-xs font-semibold ${
+            review.answered ? "bg-[#eaf2f1] text-[#17544f]" : "bg-[#eceae4] text-[#5c6a68]"
+          }`}
+        >
+          {review.answered ? "Saved" : "Not answered"}
+        </span>
+        {review.answered ? <span className="text-sm text-[#5c6a68]">Waiting for AI marking</span> : null}
+      </div>
+    );
   }
   const marks = `${review.score}/${review.maxScore}`;
   const styles = {
@@ -99,6 +114,8 @@ function Body({ review }: { review: QuestionReview }) {
       return <Blanks parts={review.parts} blanks={review.blanks} answered={review.answered} note={review.note ?? null} />;
     case "REORDER_PARAGRAPH":
       return <Reorder review={review} />;
+    case "WRITE_EMAIL":
+      return <EmailReview review={review} />;
     default:
       return null;
   }
@@ -332,5 +349,61 @@ function Mark({ ok }: { ok: boolean | null }) {
     >
       {ok === null ? "·" : ok ? "✓" : "✗"}
     </span>
+  );
+}
+
+/* ── write email ───────────────────────────────────────────────────────── */
+
+/**
+ * A saved email: the task, exactly what the student wrote, its word count and
+ * the Form check (decided by rule). There is NO total score and no
+ * correct/incorrect here — the other six traits are marked by AI, which is not
+ * switched on yet, and nothing is guessed in its place.
+ */
+function EmailReview({ review }: { review: Extract<QuestionReview, { type: "WRITE_EMAIL" }> }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="rounded border-l-[3px] border-[#1f6f6b] bg-[#fafaf8] p-4 text-sm leading-relaxed text-[#1e2a2a]">
+        <p>{review.scenario}</p>
+        <ul className="mt-3 list-disc pl-5">
+          {review.bulletPoints.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-[#7d8a88]">
+          To: {review.recipient} · {review.register === "formal" ? "Formal" : "Informal"}
+        </p>
+      </div>
+
+      {review.answered ? (
+        <>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-[#1e2a2a]">Your email</h3>
+            <p className="whitespace-pre-wrap rounded border border-[#ddd9d0] bg-white px-4 py-3 text-sm leading-relaxed text-[#1e2a2a]">
+              {review.response}
+            </p>
+            <p className="text-xs text-[#7d8a88]">
+              {review.form.wordCount} {review.form.wordCount === 1 ? "word" : "words"} · the question asked for {EMAIL_AIM_MIN}–{EMAIL_AIM_MAX}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1 rounded border border-[#ddd9d0] bg-white px-4 py-3">
+            <p className="text-sm font-semibold text-[#1e2a2a]">
+              Form: {review.form.band} / {review.form.maxScore}
+            </p>
+            <p className="text-sm text-[#5c6a68]">{review.form.reason}</p>
+            <p className="text-xs text-[#7d8a88]">Form is marked by rule from the word count and the way the email is written.</p>
+          </div>
+
+          <p className="rounded border border-[#e6e2d9] bg-[#fafaf8] px-4 py-3 text-sm leading-relaxed text-[#3d4a48]">
+            AI marking for Content, Email Conventions, Organization, Vocabulary, Grammar and Spelling is not switched on
+            yet. Your email is saved, and it will be marked once that is available — you won&apos;t need to write it
+            again.
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-[#5c6a68]">You didn&apos;t write an email for this question.</p>
+      )}
+    </div>
   );
 }
